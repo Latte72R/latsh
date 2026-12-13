@@ -1,25 +1,11 @@
 #include "lexer.hpp"
 #include "parser.hpp"
-#include <cstddef>
 #include <cstdlib>
 #include <iostream>
-#include <optional>
-#include <sstream>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <utility>
 #include <vector>
-
-std::vector<std::string> split(const std::string &line) {
-  std::vector<std::string> vec;
-  std::istringstream iss(line);
-  std::string token;
-  while (iss >> token) {
-    vec.push_back(token);
-  }
-  return vec;
-}
 
 void execute(std::vector<std::string> &args) {
   pid_t pid = fork();
@@ -74,21 +60,27 @@ int main() {
     }
 
     auto tokens = tokenize(line);
-    if (!tokens) {
+    if (!tokens || tokens->empty()) {
       continue;
     }
-    const auto &args = tokens.value();
-    if (args.empty()) {
+
+    Parser parser(*tokens);
+    auto pipeline = parser.parse();
+    if (!pipeline) {
       continue;
     }
-    if (args[0].value == "exit") {
+
+    auto &command = pipeline->commands[0];
+    auto &args = command.args;
+    if (args[0] == "exit") {
       break;
     }
-    // if (args[0].value == "cd") {
-    //   builtin_cd(args);
-    //   continue;
-    // }
 
-    // execute(args);
+    if (args[0] == "cd") {
+      builtin_cd(args);
+      continue;
+    }
+
+    execute(args);
   }
 }

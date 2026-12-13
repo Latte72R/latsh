@@ -33,7 +33,30 @@ const Token &Parser::consume() {
   return tokens[pos++];
 }
 
-std::optional<Pipeline> Parser::parse_pipeline() {}
+std::optional<Pipeline> Parser::parse() {
+  auto pipeline = parse_pipeline();
+  if (!pipeline) {
+    return std::nullopt;
+  }
+  if (!at_end()) {
+    std::cerr << "Unexpected token: " << peek().value << '\n';
+    return std::nullopt;
+  }
+  return pipeline;
+}
+
+std::optional<Pipeline> Parser::parse_pipeline() {
+  Pipeline pipeline;
+  do {
+    auto command = parse_command();
+    if (!command) {
+      return std::nullopt;
+    }
+    pipeline.commands.push_back(std::move(*command));
+  } while (match(TokenKind::Pipe));
+  pipeline.background = match(TokenKind::Background);
+  return pipeline;
+}
 
 std::optional<Command> Parser::parse_command() {
   Command command;
@@ -65,17 +88,16 @@ std::optional<Redirection> Parser::parse_redirection() {
     return std::nullopt;
   }
   RedirectKind kind;
-  if (peek().kind == TokenKind::RedirectIn) {
+  if (match(TokenKind::RedirectIn)) {
     kind = RedirectKind::Input;
-  } else if (peek().kind == TokenKind::RedirectOut) {
+  } else if (match(TokenKind::RedirectOut)) {
     kind = RedirectKind::Output;
-  } else if (peek().kind == TokenKind::RedirectAppend) {
+  } else if (match(TokenKind::RedirectAppend)) {
     kind = RedirectKind::Append;
   } else {
     return std::nullopt;
   }
-  consume();
-  if (at_end() || peek().kind != TokenKind::Word) {
+  if (match(TokenKind::Word)) {
     std::cerr << "Expected redirection path\n";
     return std::nullopt;
   }
