@@ -1,33 +1,13 @@
+#include "executor.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
 #include <cstdlib>
+#include <fcntl.h>
 #include <iostream>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
-
-void execute(std::vector<std::string> &args) {
-  pid_t pid = fork();
-  if (pid < 0) {
-    perror("fork");
-    return;
-  }
-  if (pid != 0) {
-    waitpid(pid, nullptr, 0);
-    return;
-  }
-  std::vector<char *> argv;
-  argv.reserve(args.size() + 1);
-  for (auto &arg : args) {
-    argv.push_back(arg.data());
-  }
-  argv.push_back(nullptr);
-
-  execvp(argv[0], argv.data());
-  perror("execvp");
-  _exit(127);
-}
 
 void builtin_cd(const std::vector<std::string> &args) {
   if (args.size() > 2) {
@@ -81,6 +61,6 @@ int main() {
       continue;
     }
 
-    execute(args);
+    execute(command);
   }
 }
