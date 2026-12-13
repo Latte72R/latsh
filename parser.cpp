@@ -97,10 +97,11 @@ std::optional<Redirection> Parser::parse_redirection() {
   } else {
     return std::nullopt;
   }
-  if (match(TokenKind::Word)) {
+  if (at_end() || peek().kind != TokenKind::Word) {
     std::cerr << "Expected redirection path\n";
     return std::nullopt;
   }
+
   const Token &next = consume();
   return Redirection{kind, next.value};
 }

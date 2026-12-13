@@ -1,21 +1,29 @@
 #include "executor.hpp"
 #include "parser.hpp"
+#include <cstdio>
 #include <fcntl.h>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
+namespace {
 class FileDescriptor {
 private:
   int fd;
 
 public:
-  explicit FileDescriptor(int fd);
-  ~FileDescriptor();
+  explicit FileDescriptor(int fd) noexcept : fd(fd) {}
+  ~FileDescriptor() {
+    if (valid()) {
+      close(fd);
+    }
+  }
 
-  int get() const;
-  bool valid() const;
+  int get() const noexcept { return fd; }
+  bool valid() const noexcept { return fd >= 0; }
+  int release() { return std::exchange(fd, -1); }
 
   FileDescriptor(const FileDescriptor &) = delete;
   FileDescriptor &operator=(const FileDescriptor &) = delete;
@@ -42,12 +50,18 @@ bool apply_redirection(const Redirection &redirect) {
     return false;
   }
 
+  if (file.get() == target_fd) {
+    file.release();
+    return true;
+  }
+
   if (dup2(file.get(), target_fd) == -1) {
     perror("dup2");
     return false;
   }
   return true;
 }
+} // namespace
 
 void execute(Command &command) {
   std::vector<std::string> &args = command.args;
@@ -68,7 +82,9 @@ void execute(Command &command) {
   argv.push_back(nullptr);
 
   for (const auto &redirect : command.redirects) {
-    apply_redirection(redirect);
+    if (!apply_redirection(redirect)) {
+      _exit(1);
+    }
   }
 
   execvp(argv[0], argv.data());
