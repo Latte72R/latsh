@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -36,6 +37,28 @@ void execute(std::vector<std::string> &args) {
   _exit(127);
 }
 
+void builtin_cd(const std::vector<std::string> &args) {
+  if (args.size() > 2) {
+    std::cerr << "too many arguments\n";
+    return;
+  }
+  const char *path;
+  if (args.size() == 1) {
+    path = std::getenv("HOME");
+    if (path == nullptr) {
+      std::cerr << "cd: HOME not set\n";
+      return;
+    }
+  } else {
+    path = args[1].c_str();
+  }
+
+  if (chdir(path) == -1) {
+    perror("cd");
+  }
+  return;
+}
+
 int main() {
   std::string line;
   for (;;) {
@@ -50,6 +73,10 @@ int main() {
     }
     if (args[0] == "exit") {
       break;
+    }
+    if (args[0] == "cd") {
+      builtin_cd(args);
+      continue;
     }
 
     execute(args);
